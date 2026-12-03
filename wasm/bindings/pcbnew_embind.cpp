@@ -6910,6 +6910,11 @@ std::string pcbResolveRules( std::string aArgsJson )
 #include "cc_e12_pcb.inc"
 #include "cc_e13_pcb.inc"
 
+// Modified by Circuit Center Inc on 2026-12-03: train 19's board objects (lane e14), the
+// Appearance panel's Objects and Nets for a host's own panel, in their own file, namespace
+// (cc_e14) and bindings block.
+#include "cc_e14_objects_pcb.inc"
+
 EMSCRIPTEN_BINDINGS(pcbnew) {
     // Register vector types for iteration
     register_vector<FOOTPRINT*>("FootprintVector");
