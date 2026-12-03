@@ -20,7 +20,7 @@ A layer preset in Edit mode took 0.9 to 2.2 s to repaint; the same press in View
 
 ## Build
 
-Launched 12:01 EST from `/home/matthew/cc-w2/island/e0-occ` with the launch line of `BUILD-NOTES-run15.md`: `engine build run15 done in 1584s (peak used 17 GB)` (wx rebuilt clean: the backend stamp dropped). Sources pcbjam ae568be8225a48cd25a5b7d0f656b2d4d294a72d, kicad 81df2ba2, wx 76a61cc, shared 7791275. Kept as `/home/matthew/cc-engine/out/run15-T19a-keep` (`kicad_editor.wasm` sha256 357bbff69be84d53f32e5e05b60579ed673ec11a8002328d9af642a244a6e589). NOT for pinning in a release if a later build of this train follows (the Objects exports are to join); island cc30 pins it locally only.
+Launched 12:01 EST from `/home/matthew/cc-w2/island/e0-occ` with the launch line of `BUILD-NOTES-run15.md`: `engine build run15 done in 1584s (peak used 17 GB)` (wx rebuilt clean: the backend stamp dropped). Sources pcbjam ae568be8225a48cd25a5b7d0f656b2d4d294a72d, kicad 81df2ba2, wx 76a61cc, shared 7791275. Kept as `/home/matthew/cc-engine/out/run15-T19a-keep` (`kicad_editor.wasm` sha256 357bbff69be84d53f32e5e05b60579ed673ec11a8002328d9af642a244a6e589). NOT for pinning: build T19b followed the same day and is the one island cc30 pins (`BUILD-NOTES-run15-t19b.md`).
 
 ## Probes on the build (island v0.2.3-cc30 local, the local pair, GPU window, 1707 by 960 at 2.25)
 
