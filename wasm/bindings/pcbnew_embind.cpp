@@ -25,6 +25,10 @@
  * Modified by Circuit Center Inc on 2026-11-18: lane e7's repair e7-1, the board update's
  * preview token takes a digest of the board as its file writer formats it in place of the
  * board's change counter, which a dry run adding parts bumps, so a preview and its apply agree.
+ *
+ * Modified by Circuit Center Inc on 2026-12-03: the layer bridge's visibility setter applies
+ * every change asked before the coroutine next runs in ONE pass, and rebuilds KiCad's
+ * Appearance pane only while that pane is on screen (once more when it is next shown).
  */
 
 #ifdef __EMSCRIPTEN__
@@ -1898,9 +1902,58 @@ std::string pcbLayersGetState()
     return layersStateJson( fr ).dump();
 }
 
-// Show/hide ONE layer. Validated synchronously (frame up, layer enabled);
-// the apply itself runs on the coroutine like every other view mutation
-// from JS, then pushes the fresh state to onLayersState.
+// KiCad's Appearance pane, kept in step with the board's layers. A rebuild of it
+// (APPEARANCE_CONTROLS::OnBoardChanged, the IPC handler's follow-up) makes a bitmap for every
+// swatch and toggle of the pane, and in this port each bitmap is read back from a canvas:
+// measured 2026-12-03 on the example board, about 120 ms of a 136 ms layer change. The pane
+// is hidden whenever the host holds the chrome, so it is rebuilt at once only while it is on
+// screen; otherwise it is marked stale and rebuilt once when it is next shown.
+static bool s_appearanceStale = false;
+
+static void syncAppearancePane( PCB_EDIT_FRAME* aFrame )
+{
+    APPEARANCE_CONTROLS* panel = aFrame->GetAppearancePanel();
+
+    if( !panel )
+        return;
+
+    if( panel->IsShownOnScreen() )
+    {
+        s_appearanceStale = false;
+        panel->OnBoardChanged();
+        return;
+    }
+
+    s_appearanceStale = true;
+
+    // One handler per pane: the frame builds its pane once and keeps it for its life.
+    static APPEARANCE_CONTROLS* s_bound = nullptr;
+
+    if( s_bound == panel )
+        return;
+
+    s_bound = panel;
+    panel->Bind( wxEVT_SHOW, [panel]( wxShowEvent& aEvent ) {
+        aEvent.Skip();
+
+        if( !aEvent.IsShown() || !s_appearanceStale )
+            return;
+
+        s_appearanceStale = false;
+        panel->CallAfter( [panel]() { panel->OnBoardChanged(); } );
+    } );
+}
+
+// Layer changes asked for and not applied yet, in the order asked.
+static std::vector<std::pair<PCB_LAYER_ID, bool>> s_layerAsks;
+
+// Show/hide a layer. Validated synchronously (frame up, layer enabled); the apply itself
+// runs on the coroutine like every other view mutation from JS, then pushes the fresh state
+// to onLayersState. Every change asked before the coroutine next runs is applied in ONE
+// pass (one visible set, one sync, one refresh, one state push): a layer preset or Show all
+// is a burst of calls in one task of the host, and KiCad's own preset sets the whole set at
+// once. Each call queues a body; the first to run takes every waiting change and the others
+// find none, so no change waits on a flag that a dropped body could leave set.
 bool pcbLayersSetVisible( int aLayer, bool aVisible )
 {
     PCB_EDIT_FRAME* fr = pcbFrame();
@@ -1913,17 +1966,28 @@ bool pcbLayersSetVisible( int aLayer, bool aVisible )
     if( !fr->GetBoard()->GetEnabledLayers().Contains( layer ) )
         return false;
 
-    pcbjam_collab::runOnCoroutine( fr, [fr, layer, aVisible]() {
+    s_layerAsks.emplace_back( layer, aVisible );
+
+    pcbjam_collab::runOnCoroutine( fr, [fr]() {
+        if( s_layerAsks.empty() )
+            return;
+
+        std::vector<std::pair<PCB_LAYER_ID, bool>> asks;
+        asks.swap( s_layerAsks );
+
         BOARD* board = fr->GetBoard();
+        LSET   enabled = board->GetEnabledLayers();
         LSET   visible = board->GetVisibleLayers();
 
-        visible.set( layer, aVisible );
-        board->SetVisibleLayers( visible );
+        for( const std::pair<PCB_LAYER_ID, bool>& ask : asks )
+        {
+            // The board may have changed between the ask and this pass.
+            if( enabled.Contains( ask.first ) )
+                visible.set( ask.first, ask.second );
+        }
 
-        // Keep the (chrome-hidden but alive) wx Appearance pane in sync —
-        // same follow-ups as the IPC handler.
-        if( APPEARANCE_CONTROLS* panel = fr->GetAppearancePanel() )
-            panel->OnBoardChanged();
+        board->SetVisibleLayers( visible );
+        syncAppearancePane( fr );
 
         fr->GetCanvas()->SyncLayersVisibility( board );
         fr->Refresh();
