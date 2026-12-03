@@ -25,6 +25,7 @@ new kicadPromptAnswer e1 m1x-e1
 new kicadPromptCancel e1 m1x-e1
 new kicadPromptPick e1 m1x-e1
 new kicadRunAction e1 m1-e
+new kicadStartTool e1 t19c-router
 new kicadSelectionFilterGet e1 m6-e3
 new kicadSelectionFilterSet e1 m6-e3
 new kicadTableCsv e1 m12-e

@@ -18,6 +18,8 @@
 #include <tool/selection_conditions.h>
 #include <tool/tool_action.h>
 #include <tool/tool_manager.h>
+#include <tool/tool_event.h>
+#include <tool/tools_holder.h>
 #include <wx/dialog.h>
 #include <wx/toplevel.h>
 #include <libraries/cc_library_table_problems.h>
@@ -208,12 +210,15 @@ static bool modalDialogUp()
     return false;
 }
 
-// Run one tool action of the live frame by name, as a menu press would (on its own coroutine,
-// from the frame's event loop, so an action that opens a window may suspend): 0 dispatched,
-// 1 not a tool action of this frame (nothing run), 3 busy (a parked menu, a parked prompt, a
-// modal dialog, KiCad's own popup or an open in flight), 4 no frame. Never asks
-// hostHoldsAction: the island refuses held names first.
-int runAction( std::string aName )
+// Run one tool action of the live frame by name (on its own coroutine, from the frame's event
+// loop, so an action that opens a window may suspend): 0 dispatched, 1 not a tool action of
+// this frame (nothing run), 3 busy (a parked menu, a parked prompt, a modal dialog, KiCad's own
+// popup or an open in flight), 4 no frame. Never asks hostHoldsAction: the island refuses held
+// names first. aAtPointer true runs it as a key does (TOOL_MANAGER::RunAction: the event
+// carries the cursor's position, and a tool that primes on a position, the router and the
+// drawing tools, starts there at once); false runs it as KiCad's own toolbar button does
+// (ACTION_TOOLBAR::onToolEvent: no position, the tool waits for the reader's own click).
+static int dispatchAction( const std::string& aName, bool aAtPointer )
 {
     KIWAY_PLAYER* frame =
             wxTheApp ? dynamic_cast<KIWAY_PLAYER*>( wxTheApp->GetTopWindow() ) : nullptr;
@@ -237,12 +242,41 @@ int runAction( std::string aName )
     }
 
     pcbjam_collab::runOnCoroutine( frame,
-            [toolMgr, aName]()
+            [toolMgr, aName, aAtPointer]()
             {
-                toolMgr->RunAction( aName );
+                if( aAtPointer )
+                {
+                    toolMgr->RunAction( aName );
+                    return;
+                }
+
+                TOOL_ACTION* action = toolMgr->GetActionManager()->FindAction( aName );
+
+                if( !action )
+                    return;
+
+                TOOL_EVENT evt = action->MakeEvent();
+                evt.SetHasPosition( false );
+                toolMgr->ProcessEvent( evt );
+
+                if( TOOLS_HOLDER* holder = toolMgr->GetToolHolder() )
+                    holder->RefreshCanvas();
             } );
 
     return 0;
+}
+
+int runAction( std::string aName )
+{
+    return dispatchAction( aName, true );
+}
+
+// Build T19c: a tool started from the page's own button, never at the pointer (a tile press
+// that sent the tool's key started a route on whatever the pointer last crossed). The codes
+// of runAction.
+int startTool( std::string aName )
+{
+    return dispatchAction( aName, false );
 }
 // ---- m12-e: kicadTableCsv, the CSV text of Export Table to CSV (both editors) ---------------
 
@@ -599,6 +633,7 @@ EMSCRIPTEN_BINDINGS( cc_e1_dispatch )
     emscripten::function( "kicadContextMenuChoose", &cc_e1::contextMenuChoose );
     emscripten::function( "kicadContextMenuHighlight", &cc_e1::contextMenuHighlight );
     emscripten::function( "kicadRunAction", &cc_e1::runAction );
+    emscripten::function( "kicadStartTool", &cc_e1::startTool );
     emscripten::function( "kicadTableCsv", &cc_e1::tableCsv );
     emscripten::function( "kicadHotkeysGet", &cc_e1::hotkeysGet );
     emscripten::function( "kicadHotkeysSet", &cc_e1::hotkeysSet );
