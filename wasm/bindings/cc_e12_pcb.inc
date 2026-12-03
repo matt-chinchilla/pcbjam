@@ -95,7 +95,10 @@ const std::vector<std::pair<std::string, std::string>>& routerKeys()
         { "snap_to_pads", "/snap_to_pads" },
         { "optimize_dragged_track", "/optimize_dragged_track" },
         { "auto_posture", "/auto_posture" },
-        { "fix_all_segments", "/fix_all_segments" }
+        { "fix_all_segments", "/fix_all_segments" },
+        // Build T19c: DIALOG_PNS_SETTINGS' Allow DRC violations. The router reads it only in
+        // highlight collisions mode (ROUTING_SETTINGS::AllowDRCViolations).
+        { "can_violate_drc", "/can_violate_drc" }
     };
     return keys;
 }
