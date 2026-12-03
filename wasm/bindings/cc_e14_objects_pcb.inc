@@ -289,6 +289,10 @@ void apply( PCB_EDIT_FRAME* aFrame, const std::vector<CHANGE>& aChanges )
         aFrame->GetCanvas()->RedrawRatsnest();
     }
 
+    // KiCad's own Appearance pane shows these boxes and sliders too: rebuilt now while it is
+    // on screen, else once when it is next shown (pcbnew_embind.cpp syncAppearancePane).
+    syncAppearancePane( aFrame );
+
     aFrame->GetCanvas()->Refresh();
 }
 
