@@ -1,0 +1,9 @@
+<!-- Copyright (C) 2026 Circuit Center Inc -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# Build T19g: the router's press and drag, used once; drags that start at their press
+
+2026-12-12. T19f plus one KiCad commit (seat `seat/t19g-drag-route`, merged into `run15/main` as 9c0c0b9c; pcbjam gitlink 38b11a5, merged as ed38ddd).
+
+- The router (`pcbnew/router/router_tool.cpp`, `.h`): only a left press that went down while the router was idle starts a drag route, and once (`idlePress`, local to MainLoop, set on the press, cleared when used, on the release and on a click; a left drag there is always swallowed). The press is handed into `performRouting` as a parameter; no member outlives the call. A press and drag in a live route fixes a corner at its origin, as KiCad's fast click does (FixRoute answering true ends the route and the rest of the press is swallowed), then draws a stretch from there. The release ends a stretch only when FixRoute answers true; a stretch the router may not lay keeps following the pointer.
+- Drags that start at their press, not where their first event arrives past the 8 px threshold: Measure (`pcb_viewer_tools.cpp`) and Interactive Offset (`position_relative_tool.cpp`) take the origin from `grid.BestSnapAnchor( DragOrigin )`; Enumerate Pads' sweep (`pad_tool.cpp`) starts at DragOrigin; both lassos (`pcb_selection_tool.cpp`, `sch_selection_tool.cpp`) begin with DragOrigin. Left alone: `microwave_tool.cpp` (its cursor comes from the view controls' own snapping, with no grid helper to snap the origin the same way).
+- Built in 1036 s (peak 16 GB). **Kept as `/home/matthew/cc-engine/out/run15-T19g-keep`** (`kicad_editor.wasm` sha256 56d7a89ca01bdeaa0eecfdbcf6c6e5f1300f81ad667403a352132d4164c931a9). Island v0.2.3-cc35 pins it (local, not shipped). Before `mirrors.sh`: pcbjam `cc/main` fast forwarded to exactly ed38ddd (not this notes commit), kicad `cc/main` 9c0c0b9c, wx `cc/main` 7eee145.
